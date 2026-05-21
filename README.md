@@ -2,7 +2,7 @@
 
 CI-native linter, validator, and quality scorer for [Agent Skills](https://agentskills.io) (`SKILL.md`).
 
-- **63 rules implemented** (more on the [Roadmap](#roadmap)) — spec compliance (errors), best practices (warnings), quality scoring (info)
+- **66 rules implemented** (more on the [Roadmap](#roadmap)) — spec compliance (errors), best practices (warnings), quality scoring (info)
 - **Quality scoring** — 0-100 composite score across 6 weighted categories, letter grades A-F
 - **4 output formats** — terminal (colored), JSON, SARIF (GitHub code annotations), Markdown (PR comments)
 - **Fix mode** — auto-repair 6 common issues with `--dry-run` preview
@@ -198,6 +198,9 @@ Options:
 | I006 | No heading for validation/verification/testing |
 | I007 | No heading for examples (e.g. `## Examples`) |
 | I008 | No heading for troubleshooting / error handling |
+| I009 | No `metadata.author` declared (guide suggests it) |
+| I010 | No `metadata.version` declared (guide suggests it) |
+| I011 | Body mentions MCP but no `metadata.mcp-server` declared |
 | I012 | No `license` field and no `LICENSE` file |
 | I013 | Description has no negative-trigger phrasing *(Tier 2: requires `--experimental`)* |
 | I015 | Description has fewer than 2 trigger scenarios |
@@ -209,7 +212,7 @@ Rule IDs reserved for future work — referenced by scoring or experimental gate
 
 | Rule | Planned check |
 |------|---------------|
-| W018, W025–W028, I009 | Script-quality and content-efficiency rules referenced in `scorer.rs` |
+| W018, W025–W028 | Script-quality and content-efficiency rules referenced in `scorer.rs` |
 | W030–W032 | Composability heuristics (Tier 2) |
 | I014 | Quality scoring heuristic (Tier 2) |
 

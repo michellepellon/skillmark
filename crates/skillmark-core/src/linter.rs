@@ -110,6 +110,12 @@ static NEGATIVE_TRIGGER: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)\b(do\s*not|don't)\s+use\b|\binstead\s+use\b|\bnot\s+for\b|\buse\s+\w[\w-]*\s+(skill\s+)?instead\b").unwrap()
 });
 
+// I011: body language indicating an MCP integration. If the body references
+// MCP but the skill doesn't declare metadata.mcp-server, that's worth flagging.
+static MCP_BODY: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)\bmcp\b|\bmodel\s+context\s+protocol\b").unwrap()
+});
+
 // ---------------------------------------------------------------------------
 // Main entry point
 // ---------------------------------------------------------------------------
@@ -407,6 +413,47 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
             skill,
             Category::DescriptionQuality,
         ));
+    }
+
+    // I009/I010/I011: suggested metadata keys (author, version, mcp-server).
+    // Per the guide's Reference B "All optional fields" these are *Suggested*
+    // — not required by spec, but improve discoverability and downstream
+    // tooling. I011 is conditional on the body discussing MCP at all, so
+    // non-MCP skills aren't nagged.
+    {
+        let metadata_has = |key: &str| -> bool {
+            match skill.frontmatter.metadata.as_ref() {
+                Some(serde_yaml::Value::Mapping(m)) => {
+                    m.contains_key(serde_yaml::Value::String(key.to_string()))
+                }
+                _ => false,
+            }
+        };
+
+        if !metadata_has("author") {
+            diagnostics.push(info(
+                "I009",
+                "no `metadata.author` declared; guide suggests including it".into(),
+                skill,
+                Category::Discoverability,
+            ));
+        }
+        if !metadata_has("version") {
+            diagnostics.push(info(
+                "I010",
+                "no `metadata.version` declared; guide suggests including it".into(),
+                skill,
+                Category::Discoverability,
+            ));
+        }
+        if MCP_BODY.is_match(&skill.body.raw) && !metadata_has("mcp-server") {
+            diagnostics.push(info(
+                "I011",
+                "body mentions MCP but no `metadata.mcp-server` declared".into(),
+                skill,
+                Category::Discoverability,
+            ));
+        }
     }
 
     // I015: description keyword diversity < 2 trigger scenarios
@@ -1004,6 +1051,69 @@ mod tests {
             has_rule(&diags, "I016"),
             "I016 should fire when ratio < 0.2, got: {diags:?}"
         );
+    }
+
+    #[test]
+    fn test_i009_fires_when_author_missing() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I009"), "expected I009, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i009_passes_when_author_present() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\nmetadata:\n  author: nobody\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(!has_rule(&diags, "I009"), "I009 should not fire, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i010_fires_when_version_missing() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I010"), "expected I010, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i011_fires_when_mcp_referenced_without_metadata() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\n\nThis skill talks to the MCP server.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I011"), "expected I011, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i011_does_not_fire_without_mcp_language() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\n\nNothing related here.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I011"),
+            "I011 should not fire without MCP language, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i011_passes_when_mcp_server_declared() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\nmetadata:\n  mcp-server: some-server\n---\n# Heading\n\nThis skill talks to the MCP server.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(!has_rule(&diags, "I011"), "I011 should not fire, got: {diags:?}");
     }
 
     #[test]

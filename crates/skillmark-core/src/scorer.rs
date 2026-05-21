@@ -21,9 +21,9 @@ const CONTENT_EFFICIENCY_RULES: &[&str] = &["W001", "W002", "I016", "W024", "W02
 const COMPOSABILITY_CLARITY_RULES_BASE: &[&str] = &["W021", "W009", "W006", "W029"];
 const COMPOSABILITY_CLARITY_EXPERIMENTAL: &str = "W031";
 
-const SCRIPT_QUALITY_RULES: &[&str] = &["W026", "W027", "W028", "W018", "I009"];
+const SCRIPT_QUALITY_RULES: &[&str] = &["W026", "W027", "W028", "W018"];
 
-const DISCOVERABILITY_RULES: &[&str] = &["I012", "I002", "I005", "I006", "I007", "I008"];
+const DISCOVERABILITY_RULES: &[&str] = &["I012", "I002", "I005", "I006", "I007", "I008", "I009", "I010", "I011"];
 
 // ---------------------------------------------------------------------------
 // Public API

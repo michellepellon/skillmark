@@ -425,14 +425,41 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
         }
     }
 
-    // I016: progressive disclosure ratio = 0 (no referenced content)
-    if skill.file_tree.total_content_size == 0 {
-        diagnostics.push(info(
-            "I016",
-            "no referenced content (scripts/references/assets/examples are empty or missing)".into(),
-            skill,
-            Category::ContentEfficiency,
-        ));
+    // I016: progressive disclosure ratio.
+    //
+    // The guide describes a three-level disclosure system (frontmatter → body
+    // → linked files). A healthy skill keeps SKILL.md focused and moves detail
+    // into references/. Compute:
+    //
+    //     ratio = referenced_content_bytes / (body_bytes + referenced_content_bytes)
+    //
+    // and fire when ratio < I016_RATIO_THRESHOLD on bodies above
+    // I016_MIN_BODY_BYTES — small skills don't need progressive disclosure.
+    {
+        const I016_MIN_BODY_BYTES: usize = 2000;
+        const I016_RATIO_THRESHOLD: f64 = 0.2;
+
+        let body_bytes = skill.body.raw.len();
+        if body_bytes >= I016_MIN_BODY_BYTES {
+            let ref_bytes = skill.file_tree.total_content_size;
+            let total = body_bytes + ref_bytes;
+            let ratio = if total == 0 {
+                0.0
+            } else {
+                ref_bytes as f64 / total as f64
+            };
+            if ratio < I016_RATIO_THRESHOLD {
+                diagnostics.push(info(
+                    "I016",
+                    format!(
+                        "progressive disclosure ratio is {:.2} (<{:.2}); move detail from SKILL.md to references/",
+                        ratio, I016_RATIO_THRESHOLD
+                    ),
+                    skill,
+                    Category::ContentEfficiency,
+                ));
+            }
+        }
     }
 
     diagnostics
@@ -905,6 +932,77 @@ mod tests {
         assert!(
             !has_rule(&diags, "W029"),
             "W029 must ignore READMEs outside the skill folder, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i016_does_not_fire_on_small_skill() {
+        // Tiny bodies are exempt — the guide doesn't expect progressive
+        // disclosure for trivial skills.
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating and checking files\n---\nShort body.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I016"),
+            "I016 should not fire on a small body, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i016_fires_on_large_skill_with_no_refs() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        // ~3kb body, no references at all.
+        let body = "Long line of content for the skill body.\n".repeat(80);
+        let content = format!(
+            "---\nname: my-skill\ndescription: Use this skill when validating and checking files\n---\n{body}"
+        );
+        let skill = make_skill_parsed(&skill_dir, &content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I016"), "expected I016, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i016_passes_on_large_skill_with_good_ratio() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let body = "Body content.\n".repeat(150); // ~2kb
+        let content = format!(
+            "---\nname: my-skill\ndescription: Use this skill when validating and checking files\n---\n{body}"
+        );
+        let _ = make_skill_parsed(&skill_dir, &content);
+        // Add references/ with substantial content — at least 25% of total.
+        let refs_dir = skill_dir.join("references");
+        fs::create_dir_all(&refs_dir).unwrap();
+        fs::write(refs_dir.join("guide.md"), "x".repeat(4000)).unwrap();
+        let skill = crate::discovery::load_skill(&skill_dir).unwrap();
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I016"),
+            "I016 should not fire when ratio is healthy, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i016_fires_when_ratio_below_threshold() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        // Large body, tiny reference — ratio well under 0.2.
+        let body = "Body content for the skill.\n".repeat(200); // ~5kb
+        let content = format!(
+            "---\nname: my-skill\ndescription: Use this skill when validating and checking files\n---\n{body}"
+        );
+        let _ = make_skill_parsed(&skill_dir, &content);
+        let refs_dir = skill_dir.join("references");
+        fs::create_dir_all(&refs_dir).unwrap();
+        fs::write(refs_dir.join("note.md"), "tiny").unwrap();
+        let skill = crate::discovery::load_skill(&skill_dir).unwrap();
+        let diags = lint(&skill);
+        assert!(
+            has_rule(&diags, "I016"),
+            "I016 should fire when ratio < 0.2, got: {diags:?}"
         );
     }
 

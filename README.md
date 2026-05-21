@@ -201,7 +201,7 @@ Options:
 | I012 | No `license` field and no `LICENSE` file |
 | I013 | Description has no negative-trigger phrasing *(Tier 2: requires `--experimental`)* |
 | I015 | Description has fewer than 2 trigger scenarios |
-| I016 | No referenced content (empty `scripts/references/assets/examples`) |
+| I016 | Progressive-disclosure ratio below 0.2 on bodies ≥2 KB (move detail to `references/`) |
 
 ## Roadmap
 

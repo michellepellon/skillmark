@@ -237,6 +237,7 @@ pub fn parse_body(raw: &str, skill_dir: &Path) -> Body {
     Body {
         raw: raw.to_string(),
         line_count,
+        word_count,
         estimated_tokens,
         file_references,
         headings,

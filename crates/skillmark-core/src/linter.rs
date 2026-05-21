@@ -117,11 +117,12 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
         ));
     }
 
-    // W002
-    if skill.body.estimated_tokens > 5000 {
+    // W002: per "The Complete Guide to Building Skills for Claude" troubleshooting,
+    // keep SKILL.md under 5,000 words. Move detail to references/ for progressive disclosure.
+    if skill.body.word_count > 5000 {
         diagnostics.push(warn(
             "W002",
-            format!("body has ~{} tokens (>5000); consider reducing content", skill.body.estimated_tokens),
+            format!("body has {} words (>5000); consider splitting into referenced files", skill.body.word_count),
             skill,
             Category::ContentEfficiency,
         ));
@@ -434,6 +435,68 @@ mod tests {
         let skill = make_skill_parsed(&skill_dir, &content);
         let diags = lint(&skill);
         assert!(has_rule(&diags, "W001"), "expected W001, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_w002_fires_above_5000_words() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        // 5001 words (one per line)
+        let body = "word\n".repeat(5001);
+        let content = format!(
+            "---\nname: my-skill\ndescription: Use this skill when validating files with verbs like check, parse, run\n---\n{body}"
+        );
+        let skill = make_skill_parsed(&skill_dir, &content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "W002"), "expected W002, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_w002_does_not_fire_at_5000_words() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        // Exactly 5000 words — boundary should not fire (rule is strictly greater than).
+        let body = "word\n".repeat(5000);
+        let content = format!(
+            "---\nname: my-skill\ndescription: Use this skill when validating files with verbs like check, parse, run\n---\n{body}"
+        );
+        let skill = make_skill_parsed(&skill_dir, &content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "W002"),
+            "W002 should not fire at exactly 5000 words, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_w002_does_not_fire_on_short_body() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files with verbs like check, parse, run\n---\n# Heading\n\nA short body.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "W002"),
+            "W002 should not fire on short body, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_w002_message_mentions_words() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let body = "word\n".repeat(5001);
+        let content = format!(
+            "---\nname: my-skill\ndescription: Use this skill when validating files with verbs like check, parse, run\n---\n{body}"
+        );
+        let skill = make_skill_parsed(&skill_dir, &content);
+        let diags = lint(&skill);
+        let w002 = diags.iter().find(|d| d.rule_id == "W002").expect("W002 must fire");
+        assert!(
+            w002.message.contains("words"),
+            "W002 message should mention 'words', got: {}",
+            w002.message
+        );
     }
 
     #[test]

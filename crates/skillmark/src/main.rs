@@ -301,7 +301,7 @@ fn determine_exit_code(reports: &[SkillReport], config: &Config) -> i32 {
         let below_threshold = reports.iter().any(|r| {
             r.score
                 .as_ref()
-                .map_or(false, |s| (s.composite.round() as u32) < config.min_score)
+                .is_some_and(|s| (s.composite.round() as u32) < config.min_score)
         });
         if below_threshold {
             return 2;

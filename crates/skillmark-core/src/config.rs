@@ -5,6 +5,7 @@ const TIER2_RULES: &[&str] = &["W030", "W031", "W032", "I013", "I014"];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
+#[derive(Default)]
 pub struct Config {
     pub fail_on: FailOn,
     pub min_score: u32,
@@ -16,7 +17,9 @@ pub struct Config {
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum FailOn {
+    #[default]
     Errors,
     Warnings,
     None,
@@ -24,7 +27,9 @@ pub enum FailOn {
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum OutputFormat {
+    #[default]
     Terminal,
     Json,
     Sarif,
@@ -33,6 +38,7 @@ pub enum OutputFormat {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
+#[derive(Default)]
 pub struct RulesConfig {
     pub disable: Vec<String>,
     pub experimental: bool,
@@ -40,6 +46,7 @@ pub struct RulesConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
+#[derive(Default)]
 pub struct ScoringConfig {
     pub weights: Weights,
     pub grades: Grades,
@@ -67,54 +74,17 @@ pub struct Grades {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
+#[derive(Default)]
 pub struct PathsConfig {
     pub exclude: Vec<String>,
 }
 
 // --- Default implementations ---
 
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            fail_on: FailOn::default(),
-            min_score: 0,
-            format: OutputFormat::default(),
-            rules: RulesConfig::default(),
-            scoring: ScoringConfig::default(),
-            paths: PathsConfig::default(),
-        }
-    }
-}
 
-impl Default for FailOn {
-    fn default() -> Self {
-        FailOn::Errors
-    }
-}
 
-impl Default for OutputFormat {
-    fn default() -> Self {
-        OutputFormat::Terminal
-    }
-}
 
-impl Default for RulesConfig {
-    fn default() -> Self {
-        Self {
-            disable: Vec::new(),
-            experimental: false,
-        }
-    }
-}
 
-impl Default for ScoringConfig {
-    fn default() -> Self {
-        Self {
-            weights: Weights::default(),
-            grades: Grades::default(),
-        }
-    }
-}
 
 impl Default for Weights {
     fn default() -> Self {
@@ -140,13 +110,6 @@ impl Default for Grades {
     }
 }
 
-impl Default for PathsConfig {
-    fn default() -> Self {
-        Self {
-            exclude: Vec::new(),
-        }
-    }
-}
 
 // --- Methods ---
 

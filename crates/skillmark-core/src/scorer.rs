@@ -23,7 +23,7 @@ const COMPOSABILITY_CLARITY_EXPERIMENTAL: &str = "W031";
 
 const SCRIPT_QUALITY_RULES: &[&str] = &["W026", "W027", "W028", "W018", "I009"];
 
-const DISCOVERABILITY_RULES: &[&str] = &["I012", "I002", "I005", "I006", "I007"];
+const DISCOVERABILITY_RULES: &[&str] = &["I012", "I002", "I005", "I006", "I007", "I008"];
 
 // ---------------------------------------------------------------------------
 // Public API

@@ -99,6 +99,10 @@ static EXAMPLES_HEADING: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)example").unwrap()
 });
 
+static TROUBLESHOOTING_HEADING: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)troubleshoot|error\s*handling|common\s*issues").unwrap()
+});
+
 // ---------------------------------------------------------------------------
 // Main entry point
 // ---------------------------------------------------------------------------
@@ -335,6 +339,25 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
             diagnostics.push(info(
                 "I007",
                 "no heading for examples (e.g. '## Examples')".into(),
+                skill,
+                Category::Discoverability,
+            ));
+        }
+    }
+
+    // I008: guide's recommended SKILL.md template includes a `## Troubleshooting`
+    // section with Error/Cause/Solution sub-pattern. Distinct from I005 (gotchas
+    // are *known limitations*; troubleshooting is *runtime error recovery*).
+    {
+        let has_troubleshooting = skill
+            .body
+            .headings
+            .iter()
+            .any(|h| TROUBLESHOOTING_HEADING.is_match(&h.text));
+        if !has_troubleshooting {
+            diagnostics.push(info(
+                "I008",
+                "no heading for troubleshooting / error handling / common issues".into(),
                 skill,
                 Category::Discoverability,
             ));
@@ -649,6 +672,69 @@ mod tests {
         assert!(
             has_rule(&diags, "I007"),
             "I007 should fire — no Examples heading despite 'For example' in body, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i008_no_troubleshooting_heading() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Overview\n\n## Examples\n\nNo troubleshooting section.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I008"), "expected I008, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i008_passes_with_troubleshooting_heading() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Overview\n\n## Troubleshooting\n\nError: foo\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I008"),
+            "I008 should not fire when Troubleshooting heading exists, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i008_passes_with_common_issues_heading() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n## Common Issues\n\nFoo.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I008"),
+            "I008 should not fire on 'Common Issues' heading, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i008_passes_with_error_handling_heading() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n## Error Handling\n\nFoo.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I008"),
+            "I008 should not fire on 'Error Handling' heading, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i008_not_satisfied_by_gotcha_heading() {
+        // I005 (gotchas) and I008 (troubleshooting) are distinct concepts.
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n## Gotchas\n\nFoo.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            has_rule(&diags, "I008"),
+            "I008 should still fire — a 'Gotchas' heading satisfies I005 but not I008, got: {diags:?}"
         );
     }
 

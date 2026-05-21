@@ -11,7 +11,7 @@ const SPEC_COMPLIANCE_RULES: &[&str] = &[
     "E001", "E002", "E003", "E004", "E005", "E006", "E007", "E008", "E009", "E010", "E011",
     "E012", "E013", "E014", "E015", "E016", "E017", "E018", "E019", "E020", "E021", "E022",
     "E023", "E024", "E025", "E026", "E027", "E028", "E029", "E030", "E031", "E032", "E033",
-    "E034", "E035",
+    "E034", "E035", "E036",
 ];
 
 const DESCRIPTION_QUALITY_RULES: &[&str] = &["W003", "W004", "W005", "W020", "W023", "I015"];
@@ -221,8 +221,7 @@ mod tests {
     #[test]
     fn test_spec_compliance_scoring() {
         let config = Config::default();
-        // Fire 2 E-rules → 33 passing out of 35 = 94.285...%
-        // weighted: 94.285... * 0.40 ≈ 37.714...
+        // Fire 2 E-rules → 34 passing out of 36
         let diagnostics = vec![dummy_diagnostic("E001"), dummy_diagnostic("E002")];
         let scorecard = score(&diagnostics, true, &config);
 
@@ -232,7 +231,7 @@ mod tests {
             .find(|c| c.name == "Spec Compliance")
             .expect("Spec Compliance category must exist");
 
-        let expected_score = (33.0 / 35.0) * 100.0;
+        let expected_score = (34.0 / 36.0) * 100.0;
         assert!(
             (spec_cat.score - expected_score).abs() < 0.1,
             "spec score should be ~{:.2}, got {:.2}",

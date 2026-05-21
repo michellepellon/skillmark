@@ -160,6 +160,7 @@ These fail CI by default. See the [AgentSkills.io specification](https://agentsk
 | E031 | Broken file references |
 | E032-E034 | Structural issues (unclosed frontmatter, BOM) |
 | E035 | Secret/credential detection |
+| E036 | XML angle brackets (`<`, `>`) in frontmatter values |
 
 ### Warnings (W001-W028) — Best Practices
 

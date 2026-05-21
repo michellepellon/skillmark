@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use std::path::Path;
 
-const TIER2_RULES: &[&str] = &["W029", "W030", "W031", "W032", "I013", "I014", "E036"];
+const TIER2_RULES: &[&str] = &["W029", "W030", "W031", "W032", "I013", "I014"];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
@@ -255,11 +255,12 @@ exclude = ["vendor/**", "node_modules/**"]
 
         // Tier 2 rules are disabled when experimental=false
         assert!(!cfg.is_rule_enabled("W029"));
-        assert!(!cfg.is_rule_enabled("E036"));
 
         // Normal enabled rules return true
         assert!(cfg.is_rule_enabled("E002"));
         assert!(cfg.is_rule_enabled("W005"));
+        // E036 is now a Tier 1 rule (default-on)
+        assert!(cfg.is_rule_enabled("E036"));
     }
 
     #[test]
@@ -274,6 +275,5 @@ exclude = ["vendor/**", "node_modules/**"]
         assert!(cfg.is_rule_enabled("W032"));
         assert!(cfg.is_rule_enabled("I013"));
         assert!(cfg.is_rule_enabled("I014"));
-        assert!(cfg.is_rule_enabled("E036"));
     }
 }

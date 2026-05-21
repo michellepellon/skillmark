@@ -116,6 +116,14 @@ static MCP_BODY: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)\bmcp\b|\bmodel\s+context\s+protocol\b").unwrap()
 });
 
+// I014 (Tier 2): imperative validation language in prose. The guide's
+// "Instructions not followed" troubleshooting notes that code is deterministic
+// where language interpretation isn't, and recommends bundling a script for
+// critical validations.
+static VALIDATION_PROSE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)\b(verify|validate|ensure|must\s+check|critical)\b").unwrap()
+});
+
 // ---------------------------------------------------------------------------
 // Main entry point
 // ---------------------------------------------------------------------------
@@ -452,6 +460,26 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
                 "body mentions MCP but no `metadata.mcp-server` declared".into(),
                 skill,
                 Category::Discoverability,
+            ));
+        }
+    }
+
+    // I014 (Tier 2): heavy validation prose without a scripts/ directory.
+    // Scored under ScriptQuality, but note that when has_scripts=false the
+    // scorer auto-passes that category — so this rule's diagnostic surfaces
+    // even though the score won't reflect it. That's acceptable: the value is
+    // the warning itself, pointing authors at the guide's recommendation to
+    // implement critical validations as code rather than prose.
+    if !skill.file_tree.has_scripts {
+        let match_count = VALIDATION_PROSE.find_iter(&skill.body.raw).count();
+        if match_count >= 3 {
+            diagnostics.push(info(
+                "I014",
+                format!(
+                    "body uses {match_count} imperative validation phrases but no scripts/ directory; consider implementing critical validations as code"
+                ),
+                skill,
+                Category::ScriptQuality,
             ));
         }
     }
@@ -1114,6 +1142,70 @@ mod tests {
         let skill = make_skill_parsed(&skill_dir, content);
         let diags = lint(&skill);
         assert!(!has_rule(&diags, "I011"), "I011 should not fire, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i014_fires_with_validation_prose_no_scripts() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when checking files\n---\n# Steps\n\nVerify the format. Validate the schema. Ensure data integrity.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I014"), "expected I014, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i014_does_not_fire_with_scripts_present() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when checking files\n---\n# Steps\n\nVerify the format. Validate the schema. Ensure data integrity.\n";
+        let _ = make_skill_parsed(&skill_dir, content);
+        fs::create_dir_all(skill_dir.join("scripts")).unwrap();
+        fs::write(skill_dir.join("scripts").join("check.py"), "print('ok')").unwrap();
+        let skill = crate::discovery::load_skill(&skill_dir).unwrap();
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I014"),
+            "I014 should not fire when scripts/ exists, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i014_does_not_fire_below_threshold() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        // Only 2 matches — below the 3-match threshold.
+        let content = "---\nname: my-skill\ndescription: Use this skill when checking files\n---\n# Steps\n\nVerify the format. Validate the schema.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I014"),
+            "I014 should not fire below 3 matches, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i014_fires_at_three_matches() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        // Boundary: exactly 3 distinct keywords.
+        let content = "---\nname: my-skill\ndescription: Use this skill when checking files\n---\n# Steps\n\nVerify foo. Validate bar. Ensure baz.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I014"), "expected I014 at 3 matches, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i014_does_not_fire_on_clean_body() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when checking files\n---\n# Steps\n\nDo the thing then return.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I014"),
+            "I014 should not fire on clean body, got: {diags:?}"
+        );
     }
 
     #[test]

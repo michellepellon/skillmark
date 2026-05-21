@@ -103,6 +103,13 @@ static TROUBLESHOOTING_HEADING: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)troubleshoot|error\s*handling|common\s*issues").unwrap()
 });
 
+// I013 (Tier 2): negative-trigger phrases that explicitly disambiguate when
+// NOT to use a skill. The guide proposes these as the canonical fix for
+// overtriggering ("Do NOT use for X (use Y skill instead)").
+static NEGATIVE_TRIGGER: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)\b(do\s*not|don't)\s+use\b|\binstead\s+use\b|\bnot\s+for\b|\buse\s+\w[\w-]*\s+(skill\s+)?instead\b").unwrap()
+});
+
 // ---------------------------------------------------------------------------
 // Main entry point
 // ---------------------------------------------------------------------------
@@ -382,6 +389,19 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
                 Category::Discoverability,
             ));
         }
+    }
+
+    // I013 (Tier 2): description lacks negative-trigger phrasing.
+    // The guide recommends negative triggers as the remediation for
+    // overtriggering. Many skills won't need this — gated behind
+    // --experimental so it doesn't generate noise by default.
+    if !desc.is_empty() && !NEGATIVE_TRIGGER.is_match(desc) {
+        diagnostics.push(info(
+            "I013",
+            "description has no negative-trigger phrasing (e.g. \"Do NOT use for X\", \"use Y instead\"); consider adding if the skill overtriggers".into(),
+            skill,
+            Category::DescriptionQuality,
+        ));
     }
 
     // I015: description keyword diversity < 2 trigger scenarios
@@ -736,6 +756,56 @@ mod tests {
             has_rule(&diags, "I008"),
             "I008 should still fire — a 'Gotchas' heading satisfies I005 but not I008, got: {diags:?}"
         );
+    }
+
+    #[test]
+    fn test_i013_fires_when_description_lacks_negative_trigger() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating and checking source files across the project\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I013"), "expected I013, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i013_passes_with_do_not_use_for() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files. Do NOT use for simple text formatting.\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(!has_rule(&diags, "I013"), "I013 should not fire, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i013_passes_with_dont_use() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files. Don't use it for code linting.\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(!has_rule(&diags, "I013"), "I013 should not fire, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i013_passes_with_use_x_instead() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files. For exploration, use data-viz skill instead.\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(!has_rule(&diags, "I013"), "I013 should not fire, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i013_passes_with_not_for() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating CSV files. Not for binary data formats.\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(!has_rule(&diags, "I013"), "I013 should not fire, got: {diags:?}");
     }
 
     #[test]

@@ -14,7 +14,7 @@ const SPEC_COMPLIANCE_RULES: &[&str] = &[
     "E034", "E035", "E036", "E037",
 ];
 
-const DESCRIPTION_QUALITY_RULES: &[&str] = &["W003", "W004", "W005", "W020", "W023", "I015"];
+const DESCRIPTION_QUALITY_RULES: &[&str] = &["W003", "W004", "W005", "W020", "W023", "I013", "I015"];
 
 const CONTENT_EFFICIENCY_RULES: &[&str] = &["W001", "W002", "I016", "W024", "W025"];
 

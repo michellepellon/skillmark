@@ -389,6 +389,21 @@ fn validate_name(
             ));
         }
     }
+
+    // E037: reserved name prefix ('claude' or 'anthropic').
+    // Anthropic reserves these prefixes for official skills. Strict prefix
+    // match against the NFKC-normalized, lowercased name.
+    if lowered.starts_with("claude") || lowered.starts_with("anthropic") {
+        diagnostics.push(diag(
+            "E037",
+            format!(
+                "name '{nfkc_name}' uses a reserved prefix ('claude' or 'anthropic'); these prefixes are reserved for Anthropic-official skills"
+            ),
+            path,
+            None,
+            false,
+        ));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -961,6 +976,74 @@ mod tests {
         );
         let diags = validate(&skill_dir);
         assert!(has_rule(&diags, "E030"), "expected E030, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_e037_starts_with_claude() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("claude-helper");
+        make_skill(
+            &skill_dir,
+            "---\nname: claude-helper\ndescription: a test\n---\nbody\n",
+        );
+        let diags = validate(&skill_dir);
+        assert!(has_rule(&diags, "E037"), "expected E037, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_e037_starts_with_anthropic() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("anthropic-tools");
+        make_skill(
+            &skill_dir,
+            "---\nname: anthropic-tools\ndescription: a test\n---\nbody\n",
+        );
+        let diags = validate(&skill_dir);
+        assert!(has_rule(&diags, "E037"), "expected E037, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_e037_uppercase_claude_prefix_still_fires() {
+        // Should fire even though the name also trips E012 (uppercase).
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("claude-foo");
+        make_skill(
+            &skill_dir,
+            "---\nname: Claude-Foo\ndescription: a test\n---\nbody\n",
+        );
+        let diags = validate(&skill_dir);
+        assert!(has_rule(&diags, "E037"), "expected E037, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_e037_does_not_fire_on_unrelated_name() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("clean-up");
+        make_skill(
+            &skill_dir,
+            "---\nname: clean-up\ndescription: a test\n---\nbody\n",
+        );
+        let diags = validate(&skill_dir);
+        assert!(
+            !has_rule(&diags, "E037"),
+            "E037 should not fire on 'clean-up', got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_e037_does_not_fire_on_substring_match() {
+        // 'an-thing' starts with 'an', not 'anthropic'.
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("an-thing");
+        make_skill(
+            &skill_dir,
+            "---\nname: an-thing\ndescription: a test\n---\nbody\n",
+        );
+        let diags = validate(&skill_dir);
+        assert!(
+            !has_rule(&diags, "E037"),
+            "E037 should not fire on 'an-thing', got: {diags:?}"
+        );
     }
 
     #[test]

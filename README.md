@@ -2,7 +2,7 @@
 
 CI-native linter, validator, and quality scorer for [Agent Skills](https://agentskills.io) (`SKILL.md`).
 
-- **62 rules implemented** (more on the [Roadmap](#roadmap)) — spec compliance (errors), best practices (warnings), quality scoring (info)
+- **63 rules implemented** (more on the [Roadmap](#roadmap)) — spec compliance (errors), best practices (warnings), quality scoring (info)
 - **Quality scoring** — 0-100 composite score across 6 weighted categories, letter grades A-F
 - **4 output formats** — terminal (colored), JSON, SARIF (GitHub code annotations), Markdown (PR comments)
 - **Fix mode** — auto-repair 6 common issues with `--dry-run` preview
@@ -182,6 +182,7 @@ Options:
 | W021 | Body contains filler phrases |
 | W023 | Description lacks action verbs |
 | W024 | File in `scripts/`/`references/`/`assets/` not referenced in body |
+| W029 | `README.md` (or other README variant) inside the skill folder |
 
 ### Info — Quality Scoring Inputs
 
@@ -209,7 +210,6 @@ Rule IDs reserved for future work — referenced by scoring or experimental gate
 | Rule | Planned check |
 |------|---------------|
 | W018, W025–W028, I009 | Script-quality and content-efficiency rules referenced in `scorer.rs` |
-| W029 | `README.md` inside skill folder (Tier 2) |
 | W030–W032 | Composability heuristics (Tier 2) |
 | I014 | Quality scoring heuristic (Tier 2) |
 

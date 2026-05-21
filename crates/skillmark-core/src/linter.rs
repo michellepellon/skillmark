@@ -259,6 +259,11 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
     // W024: reference files in scripts/references/assets dirs not mentioned in body
     check_unreferenced_files(skill, &mut diagnostics);
 
+    // W029: README.md inside the skill folder. Guide forbids this — all docs
+    // belong in SKILL.md or references/. Repo-level READMEs (above the skill
+    // folder) are fine and unaffected.
+    check_no_readme_in_skill(skill, &mut diagnostics);
+
     // -- Info rules --
     // I001
     if !skill.file_tree.has_scripts {
@@ -436,6 +441,35 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
 // ---------------------------------------------------------------------------
 // W024: files in scripts/references/assets not mentioned in body
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// W029: README.md inside the skill folder
+// ---------------------------------------------------------------------------
+
+fn check_no_readme_in_skill(skill: &Skill, diagnostics: &mut Vec<Diagnostic>) {
+    let Ok(entries) = std::fs::read_dir(&skill.path) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if !entry.file_type().map(|t| t.is_file()).unwrap_or(false) {
+            continue;
+        }
+        let name = entry.file_name();
+        let lower = name.to_string_lossy().to_lowercase();
+        if lower == "readme" || lower.starts_with("readme.") {
+            diagnostics.push(warn(
+                "W029",
+                format!(
+                    "'{}' found inside skill folder; documentation belongs in SKILL.md or references/",
+                    name.to_string_lossy()
+                ),
+                skill,
+                Category::ComposabilityClarity,
+            ));
+            return;
+        }
+    }
+}
 
 fn check_unreferenced_files(skill: &Skill, diagnostics: &mut Vec<Diagnostic>) {
     let subdirs = ["scripts", "references", "assets"];
@@ -806,6 +840,72 @@ mod tests {
         let skill = make_skill_parsed(&skill_dir, content);
         let diags = lint(&skill);
         assert!(!has_rule(&diags, "I013"), "I013 should not fire, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_w029_readme_md_inside_skill_folder() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\nBody\n";
+        let _ = make_skill_parsed(&skill_dir, content);
+        fs::write(skill_dir.join("README.md"), "human README").unwrap();
+        // Re-load to pick up the new file
+        let skill = crate::discovery::load_skill(&skill_dir).unwrap();
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "W029"), "expected W029, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_w029_lowercase_readme_also_caught() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\nBody\n";
+        let _ = make_skill_parsed(&skill_dir, content);
+        fs::write(skill_dir.join("readme.md"), "human README").unwrap();
+        let skill = crate::discovery::load_skill(&skill_dir).unwrap();
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "W029"), "expected W029, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_w029_readme_with_other_extension() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\nBody\n";
+        let _ = make_skill_parsed(&skill_dir, content);
+        fs::write(skill_dir.join("README.txt"), "human README").unwrap();
+        let skill = crate::discovery::load_skill(&skill_dir).unwrap();
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "W029"), "expected W029 for README.txt, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_w029_does_not_fire_without_readme() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "W029"),
+            "W029 should not fire without a README, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_w029_ignores_repo_level_readme() {
+        // README.md in a parent directory should not trigger.
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Heading\nBody\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        // Place a README one level above the skill folder.
+        fs::write(dir.path().join("README.md"), "repo README").unwrap();
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "W029"),
+            "W029 must ignore READMEs outside the skill folder, got: {diags:?}"
+        );
     }
 
     #[test]

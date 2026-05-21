@@ -95,6 +95,10 @@ static VALIDATION_HEADING: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)(validat|verif|test|check)").unwrap()
 });
 
+static EXAMPLES_HEADING: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)example").unwrap()
+});
+
 // ---------------------------------------------------------------------------
 // Main entry point
 // ---------------------------------------------------------------------------
@@ -313,6 +317,24 @@ pub fn lint(skill: &Skill) -> Vec<Diagnostic> {
             diagnostics.push(info(
                 "I006",
                 "no heading for validation/verification/testing".into(),
+                skill,
+                Category::Discoverability,
+            ));
+        }
+    }
+
+    // I007: per guide's recommended SKILL.md template, an `## Examples`
+    // section helps Claude understand intended usage patterns.
+    {
+        let has_examples_heading = skill
+            .body
+            .headings
+            .iter()
+            .any(|h| EXAMPLES_HEADING.is_match(&h.text));
+        if !has_examples_heading {
+            diagnostics.push(info(
+                "I007",
+                "no heading for examples (e.g. '## Examples')".into(),
                 skill,
                 Category::Discoverability,
             ));
@@ -577,6 +599,57 @@ mod tests {
         let skill = make_skill_parsed(&skill_dir, content);
         let diags = lint(&skill);
         assert!(has_rule(&diags, "I012"), "expected I012, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i007_no_examples_heading() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Overview\n\nSome body.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(has_rule(&diags, "I007"), "expected I007, got: {diags:?}");
+    }
+
+    #[test]
+    fn test_i007_passes_with_examples_heading() {
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Overview\n\n## Examples\n\nExample 1.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I007"),
+            "I007 should not fire when an Examples heading exists, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i007_passes_with_example_subheading() {
+        // Singular 'Example' inside a nested heading is also acceptable.
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Overview\n\n### Example 1: Basic usage\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            !has_rule(&diags, "I007"),
+            "I007 should not fire on 'Example 1' subheading, got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn test_i007_does_not_match_body_text() {
+        // Regex must match against headings only, not arbitrary body text.
+        let dir = TempDir::new().unwrap();
+        let skill_dir = dir.path().join("my-skill");
+        let content = "---\nname: my-skill\ndescription: Use this skill when validating files\n---\n# Overview\n\nFor example, you might do X.\n";
+        let skill = make_skill_parsed(&skill_dir, content);
+        let diags = lint(&skill);
+        assert!(
+            has_rule(&diags, "I007"),
+            "I007 should fire — no Examples heading despite 'For example' in body, got: {diags:?}"
+        );
     }
 
     #[test]

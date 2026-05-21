@@ -2,7 +2,7 @@
 
 CI-native linter, validator, and quality scorer for [Agent Skills](https://agentskills.io) (`SKILL.md`).
 
-- **84 rules** — spec compliance (errors), best practices (warnings), quality scoring (info)
+- **61 rules implemented** (more on the [Roadmap](#roadmap)) — spec compliance (errors), best practices (warnings), quality scoring (info)
 - **Quality scoring** — 0-100 composite score across 6 weighted categories, letter grades A-F
 - **4 output formats** — terminal (colored), JSON, SARIF (GitHub code annotations), Markdown (PR comments)
 - **Fix mode** — auto-repair 6 common issues with `--dry-run` preview
@@ -137,18 +137,18 @@ Options:
 
 | Category | Weight | What it measures |
 |----------|--------|-----------------|
-| Spec Compliance | 40% | AgentSkills.io spec conformance (35 rules) |
+| Spec Compliance | 40% | AgentSkills.io spec conformance (37 rules) |
 | Description Quality | 20% | Trigger language, action verbs, keyword diversity |
-| Content Efficiency | 15% | Line count, token budget, progressive disclosure |
+| Content Efficiency | 15% | Line count, word count, progressive disclosure |
 | Composability & Clarity | 10% | Structure, no filler, no placeholders |
 | Script Quality | 10% | Error handling, no hardcoded paths, help docs |
-| Discoverability | 5% | License, references, gotchas, validation steps |
+| Discoverability | 5% | License, references, examples, troubleshooting, gotchas, validation |
 
 ## Rule Reference
 
-### Errors (E001-E035) — Spec Compliance
+### Errors (E001-E037) — Spec Compliance
 
-These fail CI by default. See the [AgentSkills.io specification](https://agentskills.io/specification) for the authoritative reference.
+37 rules, all default-on. These fail CI by default. See the [AgentSkills.io specification](https://agentskills.io/specification) for the authoritative reference.
 
 | Rule | What it checks |
 |------|---------------|
@@ -161,14 +161,56 @@ These fail CI by default. See the [AgentSkills.io specification](https://agentsk
 | E032-E034 | Structural issues (unclosed frontmatter, BOM) |
 | E035 | Secret/credential detection |
 | E036 | XML angle brackets (`<`, `>`) in frontmatter values |
+| E037 | Reserved name prefix (`claude`, `anthropic`) |
 
-### Warnings (W001-W028) — Best Practices
+### Warnings — Best Practices
 
-Advisory by default. Based on [AgentSkills.io best practices](https://agentskills.io/skill-creation/best-practices) and [SkillsBench](https://github.com/benchflow-ai/skillsbench) findings.
+13 rules implemented. Advisory by default. Based on [AgentSkills.io best practices](https://agentskills.io/skill-creation/best-practices) and [SkillsBench](https://github.com/benchflow-ai/skillsbench) findings.
 
-### Info (I001-I016) — Quality Scoring Inputs
+| Rule | What it checks |
+|------|---------------|
+| W001 | Body exceeds 500 lines |
+| W002 | Body exceeds 5,000 words |
+| W003 | Description shorter than 50 characters |
+| W004 | Description lacks trigger language ("Use when…") |
+| W005 | Description starts with passive voice |
+| W006 | Body contains placeholder text |
+| W007 | Name contains TODO/FIXME/TBD marker |
+| W008 | Description contains TODO/FIXME/TBD marker |
+| W009 | Body has no headings |
+| W020 | Description matches a vague anti-pattern |
+| W021 | Body contains filler phrases |
+| W023 | Description lacks action verbs |
+| W024 | File in `scripts/`/`references/`/`assets/` not referenced in body |
 
-Not shown in terminal output. Affect the quality score only.
+### Info — Quality Scoring Inputs
+
+11 rules implemented. Not shown in terminal output by default. Affect the quality score only.
+
+| Rule | What it checks |
+|------|---------------|
+| I001 | No `scripts/` directory |
+| I002 | No `references/` directory |
+| I003 | No `assets/` directory |
+| I004 | No `examples/` directory |
+| I005 | No heading for gotchas/pitfalls/caveats |
+| I006 | No heading for validation/verification/testing |
+| I007 | No heading for examples (e.g. `## Examples`) |
+| I008 | No heading for troubleshooting / error handling |
+| I012 | No `license` field and no `LICENSE` file |
+| I015 | Description has fewer than 2 trigger scenarios |
+| I016 | No referenced content (empty `scripts/references/assets/examples`) |
+
+## Roadmap
+
+Rule IDs reserved for future work — referenced by scoring or experimental gates but not yet implemented. PRs welcome.
+
+| Rule | Planned check |
+|------|---------------|
+| W018, W025–W028, I009 | Script-quality and content-efficiency rules referenced in `scorer.rs` |
+| W029 | `README.md` inside skill folder (Tier 2) |
+| W030–W032 | Composability heuristics (Tier 2) |
+| I013, I014 | Quality scoring heuristics (Tier 2) |
 
 ## Acknowledgments
 

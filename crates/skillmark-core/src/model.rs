@@ -102,6 +102,7 @@ pub enum Severity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Category {
     SpecCompliance,
+    Security,
     DescriptionQuality,
     ContentEfficiency,
     ComposabilityClarity,

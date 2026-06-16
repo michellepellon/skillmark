@@ -56,6 +56,7 @@ pub struct ScoringConfig {
 #[serde(default, rename_all = "kebab-case")]
 pub struct Weights {
     pub spec_compliance: f64,
+    pub security: f64,
     pub description_quality: f64,
     pub content_efficiency: f64,
     pub composability_clarity: f64,
@@ -89,9 +90,10 @@ pub struct PathsConfig {
 impl Default for Weights {
     fn default() -> Self {
         Self {
-            spec_compliance: 0.40,
-            description_quality: 0.20,
-            content_efficiency: 0.15,
+            spec_compliance: 0.35,
+            security: 0.15,
+            description_quality: 0.15,
+            content_efficiency: 0.10,
             composability_clarity: 0.10,
             script_quality: 0.10,
             discoverability: 0.05,
@@ -155,9 +157,10 @@ mod tests {
         assert_eq!(cfg.format, OutputFormat::Terminal);
         assert!(cfg.rules.disable.is_empty());
         assert!(!cfg.rules.experimental);
-        assert!((cfg.scoring.weights.spec_compliance - 0.40).abs() < f64::EPSILON);
-        assert!((cfg.scoring.weights.description_quality - 0.20).abs() < f64::EPSILON);
-        assert!((cfg.scoring.weights.content_efficiency - 0.15).abs() < f64::EPSILON);
+        assert!((cfg.scoring.weights.spec_compliance - 0.35).abs() < f64::EPSILON);
+        assert!((cfg.scoring.weights.security - 0.15).abs() < f64::EPSILON);
+        assert!((cfg.scoring.weights.description_quality - 0.15).abs() < f64::EPSILON);
+        assert!((cfg.scoring.weights.content_efficiency - 0.10).abs() < f64::EPSILON);
         assert!((cfg.scoring.weights.composability_clarity - 0.10).abs() < f64::EPSILON);
         assert!((cfg.scoring.weights.script_quality - 0.10).abs() < f64::EPSILON);
         assert!((cfg.scoring.weights.discoverability - 0.05).abs() < f64::EPSILON);
@@ -180,11 +183,12 @@ disable = ["E001", "W010"]
 experimental = true
 
 [scoring.weights]
-spec-compliance = 0.35
-description-quality = 0.25
+spec-compliance = 0.30
+security = 0.15
+description-quality = 0.20
 content-efficiency = 0.15
 composability-clarity = 0.10
-script-quality = 0.10
+script-quality = 0.05
 discoverability = 0.05
 
 [scoring.grades]
@@ -202,7 +206,8 @@ exclude = ["vendor/**", "node_modules/**"]
         assert_eq!(cfg.format, OutputFormat::Json);
         assert_eq!(cfg.rules.disable, vec!["E001", "W010"]);
         assert!(cfg.rules.experimental);
-        assert!((cfg.scoring.weights.spec_compliance - 0.35).abs() < f64::EPSILON);
+        assert!((cfg.scoring.weights.spec_compliance - 0.30).abs() < f64::EPSILON);
+        assert!((cfg.scoring.weights.security - 0.15).abs() < f64::EPSILON);
         assert_eq!(cfg.scoring.grades.a, 95);
         assert_eq!(cfg.paths.exclude, vec!["vendor/**", "node_modules/**"]);
     }

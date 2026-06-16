@@ -52,6 +52,24 @@ fn test_check_missing_skill() {
 }
 
 // ---------------------------------------------------------------------------
+// test_check_malicious_skill_fails
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_check_malicious_skill_fails() {
+    let fixture = fixture_path("malicious-skill");
+
+    let mut cmd = Command::cargo_bin("skillmark").unwrap();
+    cmd.args(["check", fixture.to_str().unwrap(), "--color", "never"]);
+
+    // Security findings are errors, so the default fail-on=errors exits 1.
+    cmd.assert()
+        .failure()
+        .code(1)
+        .stdout(predicate::str::contains("S001"));
+}
+
+// ---------------------------------------------------------------------------
 // test_check_json_format
 // ---------------------------------------------------------------------------
 

@@ -3,6 +3,7 @@ use skillmark_core::config::Config;
 use skillmark_core::discovery::load_skill;
 use skillmark_core::linter::lint;
 use skillmark_core::scorer::score;
+use skillmark_core::security::scan as scan_security;
 use skillmark_core::validator::validate;
 
 #[test]
@@ -31,6 +32,50 @@ fn test_full_pipeline_valid_skill() {
 
     assert!(card.composite >= 50.0, "Expected score >= 50, got {}", card.composite);
     println!("Score: {}/100 ({:?})", card.composite.round(), card.grade);
+}
+
+#[test]
+fn test_security_scan_flags_malicious_skill() {
+    use skillmark_core::model::{Category, Severity};
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent().unwrap()
+        .parent().unwrap()
+        .join("tests/fixtures/malicious-skill");
+
+    let skill = load_skill(&fixture).expect("Should load malicious skill");
+    let findings = scan_security(&skill);
+
+    // The bundled script trips multiple Python S-rules.
+    assert!(
+        findings.iter().any(|d| d.rule_id == "S001"),
+        "expected S001 (exec), got: {findings:?}"
+    );
+    assert!(findings.len() >= 3, "expected several findings, got: {findings:?}");
+
+    // Every security finding is a Security-category error.
+    for d in &findings {
+        assert_eq!(d.severity, Severity::Error, "security findings must be errors");
+        assert_eq!(d.category, Category::Security);
+    }
+
+    // Scoring: the Security category must drop below 100% once findings fire.
+    let config = Config::default();
+    let mut all_diags = validate(&fixture);
+    all_diags.extend(lint(&skill));
+    all_diags.extend(findings);
+    let card = score(&all_diags, skill.file_tree.has_scripts, &config);
+
+    let security = card
+        .categories
+        .iter()
+        .find(|c| c.name == "Security")
+        .expect("Security category must exist");
+    assert!(
+        security.score < 100.0,
+        "Security score should be < 100 for a malicious skill, got {}",
+        security.score
+    );
 }
 
 #[test]

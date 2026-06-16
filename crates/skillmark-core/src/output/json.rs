@@ -15,6 +15,7 @@ fn severity_str(s: Severity) -> &'static str {
 fn category_str(c: Category) -> &'static str {
     match c {
         Category::SpecCompliance => "spec_compliance",
+        Category::Security => "security",
         Category::DescriptionQuality => "description_quality",
         Category::ContentEfficiency => "content_efficiency",
         Category::ComposabilityClarity => "composability_clarity",

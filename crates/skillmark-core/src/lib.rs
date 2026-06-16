@@ -6,4 +6,5 @@ pub mod model;
 pub mod output;
 pub mod parser;
 pub mod scorer;
+pub mod security;
 pub mod validator;

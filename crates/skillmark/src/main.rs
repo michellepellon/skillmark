@@ -15,6 +15,7 @@ use skillmark_core::output::sarif::format_sarif;
 use skillmark_core::output::terminal::format_terminal;
 use skillmark_core::output::SkillReport;
 use skillmark_core::scorer::score;
+use skillmark_core::security::scan as scan_security;
 use skillmark_core::validator::validate;
 
 // ---------------------------------------------------------------------------
@@ -234,6 +235,14 @@ fn run_check(paths: &[PathBuf], config: &Config, no_score: bool, _quiet: bool) -
                 let lint_diags = lint(&skill);
                 diagnostics.extend(
                     lint_diags
+                        .into_iter()
+                        .filter(|d| config.is_rule_enabled(&d.rule_id)),
+                );
+
+                // Step b2: Scan bundled scripts for dangerous patterns (S-rules)
+                let security_diags = scan_security(&skill);
+                diagnostics.extend(
+                    security_diags
                         .into_iter()
                         .filter(|d| config.is_rule_enabled(&d.rule_id)),
                 );

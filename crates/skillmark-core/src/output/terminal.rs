@@ -47,6 +47,7 @@ pub fn format_terminal(skills: &[SkillReport], quiet: bool) -> String {
                 // Category rows
                 let category_labels = [
                     "Spec Compliance",
+                    "Security",
                     "Description",
                     "Content Efficiency",
                     "Composability",
@@ -139,10 +140,17 @@ mod tests {
         let categories = vec![
             CategoryScore {
                 name: "Spec Compliance".into(),
-                weight: 0.40,
+                weight: 0.35,
                 score: 80.0,
-                weighted_score: 32.0,
+                weighted_score: 28.0,
                 rule_results: vec![RuleResult { rule_id: "SP001".into(), passed: true }],
+            },
+            CategoryScore {
+                name: "Security".into(),
+                weight: 0.15,
+                score: 100.0,
+                weighted_score: 15.0,
+                rule_results: vec![],
             },
             CategoryScore {
                 name: "Description".into(),

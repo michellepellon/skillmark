@@ -1,0 +1,11 @@
+[
+  {
+    "text": "Product update shipped today.",
+    "url": "https://x.com/example/status/123",
+    "author_handle": "example",
+    "created_at": "2026-06-20T12:00:00Z",
+    "like_count": 42,
+    "reply_count": 3,
+    "repost_count": 7
+  }
+]

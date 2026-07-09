@@ -185,3 +185,59 @@ fn test_fix_dry_run() {
         "dry-run must not modify the file on disk"
     );
 }
+
+// ---------------------------------------------------------------------------
+// test_check_exclude_skips_nested_skills
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_check_exclude_skips_nested_skills() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path();
+
+    let keep = root.join("skills").join("keep-me");
+    fs::create_dir_all(&keep).unwrap();
+    fs::write(
+        keep.join("SKILL.md"),
+        "---\nname: keep-me\ndescription: Use this skill when testing exclude.\n---\n# Keep\n",
+    )
+    .unwrap();
+
+    let skip = root.join(".tox").join("unit").join("skill");
+    fs::create_dir_all(&skip).unwrap();
+    fs::write(
+        skip.join("SKILL.md"),
+        "---\nname: playwright-cli\ndescription: should be skipped\n---\n# Skip\n",
+    )
+    .unwrap();
+
+    let config = root.join(".skillmark.toml");
+    fs::write(
+        &config,
+        "fail-on = \"errors\"\nmin-score = 0\n\n[paths]\nexclude = [\".tox/\"]\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("skillmark").unwrap();
+    cmd.current_dir(root);
+    cmd.args([
+        "check",
+        "--config",
+        config.to_str().unwrap(),
+        "--format",
+        "json",
+        "--color",
+        "never",
+    ]);
+
+    let assert = cmd.assert().success();
+    let stdout = String::from_utf8_lossy(&assert.get_output().stdout);
+    assert!(
+        stdout.contains("keep-me"),
+        "expected keep-me skill in output: {stdout}"
+    );
+    assert!(
+        !stdout.contains("playwright-cli"),
+        "excluded .tox skill should not appear: {stdout}"
+    );
+}

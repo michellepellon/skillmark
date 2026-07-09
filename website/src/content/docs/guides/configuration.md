@@ -64,7 +64,7 @@ exclude = ["drafts/", "vendor/"]  # Glob patterns to skip
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `exclude` | array of strings | `[]` | Glob patterns for paths to skip |
+| `exclude` | array of strings | `[]` | Glob patterns for paths to skip during skill discovery (e.g. `.tox/`, `vendor/**`) |
 
 ## CLI Overrides
 

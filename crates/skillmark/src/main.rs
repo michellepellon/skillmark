@@ -168,10 +168,10 @@ fn merge_cli_into_config(cli: &Cli, mut config: Config) -> Config {
 // Skill discovery
 // ---------------------------------------------------------------------------
 
-fn resolve_skill_dirs(paths: &[PathBuf]) -> Vec<PathBuf> {
+fn resolve_skill_dirs(paths: &[PathBuf], excludes: &[String]) -> Vec<PathBuf> {
     if paths.is_empty() {
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-        discover_skills(&cwd)
+        discover_skills(&cwd, excludes)
     } else {
         let mut dirs = Vec::new();
         for p in paths {
@@ -185,7 +185,7 @@ fn resolve_skill_dirs(paths: &[PathBuf]) -> Vec<PathBuf> {
 
             if path.is_dir() {
                 // Could be a skill dir itself or a parent containing skills
-                let discovered = discover_skills(&path);
+                let discovered = discover_skills(&path, excludes);
                 if discovered.is_empty() {
                     // Treat as a skill dir directly
                     dirs.push(path);
@@ -207,7 +207,7 @@ fn resolve_skill_dirs(paths: &[PathBuf]) -> Vec<PathBuf> {
 // ---------------------------------------------------------------------------
 
 fn run_check(paths: &[PathBuf], config: &Config, no_score: bool, _quiet: bool) -> Vec<SkillReport> {
-    let skill_dirs = resolve_skill_dirs(paths);
+    let skill_dirs = resolve_skill_dirs(paths, &config.paths.exclude);
     let mut reports = Vec::new();
 
     for skill_dir in &skill_dirs {
@@ -386,7 +386,7 @@ fn main() {
         Commands::Check { paths, fix } => {
             if *fix {
                 // Run fix first, then fall through to check
-                let skill_dirs = resolve_skill_dirs(paths);
+                let skill_dirs = resolve_skill_dirs(paths, &config.paths.exclude);
                 for skill_dir in &skill_dirs {
                     let result = fix_skill(skill_dir, false);
                     if result.changed {
@@ -405,7 +405,7 @@ fn main() {
             process::exit(code);
         }
         Commands::Fix { paths, dry_run } => {
-            let skill_dirs = resolve_skill_dirs(paths);
+            let skill_dirs = resolve_skill_dirs(paths, &config.paths.exclude);
             if skill_dirs.is_empty() {
                 eprintln!("No skills found.");
                 process::exit(3);

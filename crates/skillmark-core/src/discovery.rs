@@ -1,10 +1,88 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use globset::{Glob, GlobSet, GlobSetBuilder};
 use walkdir::WalkDir;
 
 use crate::model::{FileTree, Skill};
 use crate::parser::{parse_body, parse_frontmatter};
+
+// ---------------------------------------------------------------------------
+// path exclude matching
+// ---------------------------------------------------------------------------
+
+/// Expand a configured exclude pattern into concrete globs.
+///
+/// Accepts the documented forms (`drafts/`, `vendor/**`) and also matches
+/// the same path segment when nested (e.g. `.tox/` skips `.tox/...` anywhere
+/// under the discovery root).
+fn expand_exclude_pattern(pattern: &str) -> Vec<String> {
+    let pattern = pattern.trim();
+    if pattern.is_empty() {
+        return Vec::new();
+    }
+
+    let mut out = vec![pattern.to_string()];
+    let trimmed = pattern.trim_end_matches('/');
+    if trimmed != pattern {
+        out.push(trimmed.to_string());
+        out.push(format!("{trimmed}/**"));
+    }
+    if !pattern.contains("**") {
+        out.push(format!("**/{trimmed}"));
+        out.push(format!("**/{trimmed}/**"));
+    }
+    out
+}
+
+/// Build a [`GlobSet`] from `paths.exclude` / `--exclude` patterns.
+///
+/// Returns `None` when there are no usable patterns.
+pub fn build_exclude_matcher(excludes: &[String]) -> Option<GlobSet> {
+    let mut builder = GlobSetBuilder::new();
+    let mut added = 0usize;
+    for pattern in excludes {
+        for expanded in expand_exclude_pattern(pattern) {
+            match Glob::new(&expanded) {
+                Ok(glob) => {
+                    builder.add(glob);
+                    added += 1;
+                }
+                Err(_) => {
+                    // Invalid globs are ignored; discovery should still run.
+                }
+            }
+        }
+    }
+    if added == 0 {
+        return None;
+    }
+    builder.build().ok()
+}
+
+fn path_is_excluded(path: &Path, root: &Path, matcher: &GlobSet) -> bool {
+    let rel = path.strip_prefix(root).unwrap_or(path);
+    let rel_str = rel.to_string_lossy().replace('\\', "/");
+    if rel_str.is_empty() {
+        return false;
+    }
+    if matcher.is_match(rel_str.as_str()) {
+        return true;
+    }
+    // Match intermediate prefixes (e.g. `.tox` when walking `.tox/unit/...`).
+    let mut prefix = String::new();
+    for component in rel.components() {
+        let part = component.as_os_str().to_string_lossy();
+        if !prefix.is_empty() {
+            prefix.push('/');
+        }
+        prefix.push_str(&part);
+        if matcher.is_match(prefix.as_str()) {
+            return true;
+        }
+    }
+    false
+}
 
 // ---------------------------------------------------------------------------
 // find_skill_md
@@ -133,9 +211,22 @@ pub fn load_skill(skill_dir: &Path) -> Result<Skill, String> {
 /// Walk the directory tree rooted at `root` and return a sorted, deduplicated
 /// list of directories that contain a file matching "skill.md"
 /// (case-insensitive).
-pub fn discover_skills(root: &Path) -> Vec<PathBuf> {
+///
+/// `excludes` are glob patterns from `[paths].exclude` / `--exclude`. Matching
+/// directories are not descended into, and skills under them are omitted.
+pub fn discover_skills(root: &Path, excludes: &[String]) -> Vec<PathBuf> {
+    let matcher = build_exclude_matcher(excludes);
     let mut dirs: Vec<PathBuf> = WalkDir::new(root)
         .into_iter()
+        .filter_entry(|entry| {
+            if let Some(matcher) = matcher.as_ref() {
+                // Always allow the walk root; skip excluded subtrees.
+                if entry.depth() > 0 && path_is_excluded(entry.path(), root, matcher) {
+                    return false;
+                }
+            }
+            true
+        })
         .flatten()
         .filter(|e| {
             e.file_type().is_file()
@@ -146,6 +237,12 @@ pub fn discover_skills(root: &Path) -> Vec<PathBuf> {
                     == "skill.md"
         })
         .filter_map(|e| e.path().parent().map(|p| p.to_path_buf()))
+        .filter(|dir| {
+            matcher
+                .as_ref()
+                .map(|m| !path_is_excluded(dir, root, m))
+                .unwrap_or(true)
+        })
         .collect();
 
     dirs.sort();
@@ -202,7 +299,34 @@ mod tests {
         let s2 = dir.path().join("skills").join("skill-b");
         fs::create_dir_all(&s2).unwrap();
         fs::write(s2.join("SKILL.md"), "---\nname: skill-b\ndescription: test b\n---\nBody\n").unwrap();
-        let skills = discover_skills(dir.path());
+        let skills = discover_skills(dir.path(), &[]);
         assert_eq!(skills.len(), 2);
+    }
+
+    #[test]
+    fn test_discover_skills_respects_exclude() {
+        let dir = TempDir::new().unwrap();
+        let keep = dir.path().join("skills").join("keep-me");
+        fs::create_dir_all(&keep).unwrap();
+        fs::write(
+            keep.join("SKILL.md"),
+            "---\nname: keep-me\ndescription: keep\n---\nBody\n",
+        )
+        .unwrap();
+
+        let skip = dir.path().join(".tox").join("unit").join("skill");
+        fs::create_dir_all(&skip).unwrap();
+        fs::write(
+            skip.join("SKILL.md"),
+            "---\nname: playwright-cli\ndescription: skip\n---\nBody\n",
+        )
+        .unwrap();
+
+        let all = discover_skills(dir.path(), &[]);
+        assert_eq!(all.len(), 2);
+
+        let filtered = discover_skills(dir.path(), &[".tox/".to_string()]);
+        assert_eq!(filtered.len(), 1);
+        assert!(filtered[0].ends_with("keep-me"));
     }
 }
